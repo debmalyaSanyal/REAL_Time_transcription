@@ -1,334 +1,326 @@
-# 🎙️ Offline AI Meeting Assistant
+# 🎙️ Real-Time AI Meeting Transcription
 
-An **offline, real-time AI meeting assistant** that captures microphone and system audio, processes the audio locally, detects speech, transcribes conversations using **Faster-Whisper**, filters transcription noise and hallucinations, and continuously saves the transcript.
+A **real-time, local speech-to-text system** built with Python and Faster-Whisper that captures both **microphone audio** and **system/meeting audio** simultaneously and converts them into live text.
 
-The entire transcription pipeline runs locally without sending meeting audio to external APIs.
-
----
-
-## ✨ Features
-
-* 🎤 **Microphone transcription**
-* 🔊 **System audio transcription**
-* 🧠 **Faster-Whisper** powered speech recognition
-* ⚡ **GPU acceleration with CUDA**
-* 🗣️ **Silero Voice Activity Detection**
-* 🔇 Silence and unwanted-audio filtering
-* 🎧 Adaptive **echo suppression**
-* 📈 Automatic Gain Control (AGC)
-* 🎚️ Audio normalization and filtering
-* 🔁 Duplicate transcription detection
-* 🧹 Whisper hallucination filtering
-* 🌍 Automatic language detection
-* 🔒 Optional language locking after the first reliable detection
-* 🧵 Multi-threaded audio processing
-* 📝 Real-time transcript logging
-* ⏱️ Timestamped transcript output
-* 💻 Fully local/offline inference
+The project is designed for meeting transcription where you want to distinguish between **your own speech** and **audio coming from the meeting/system** without relying on cloud transcription APIs.
 
 ---
 
-## 🏗️ Architecture
+## 🚀 Features
+
+* 🎤 Real-time microphone transcription
+* 🔊 Real-time system/meeting audio transcription
+* 🧠 Faster-Whisper speech recognition
+* ⚡ NVIDIA CUDA GPU acceleration
+* 🎧 Separate audio streams for microphone and system audio
+* 🔄 Real-time audio buffering with queues
+* 🧵 Multi-threaded transcription
+* 🔉 48 kHz audio capture
+* 🎚️ Audio resampling to 16 kHz for Whisper
+* 🗣️ Whisper VAD filtering
+* 📝 Live transcription directly in the terminal
+* 🔒 Local inference without sending audio to a cloud transcription API
+
+---
+
+# 🧠 How It Works
+
+The application listens to two independent audio sources:
 
 ```text
-                    ┌─────────────────────┐
-                    │   Microphone Input  │
-                    └──────────┬──────────┘
-                               │
-                               ▼
-                    ┌─────────────────────┐
-                    │    Audio Engine     │
-                    └──────────┬──────────┘
-                               │
-                               ▼
-                    ┌─────────────────────┐
-                    │ Audio Preprocessing │
-                    │                     │
-                    │ • DC Removal        │
-                    │ • High-pass Filter  │
-                    │ • AGC               │
-                    │ • Echo Suppression │
-                    │ • Normalization     │
-                    └──────────┬──────────┘
-                               │
-                               ▼
-                    ┌─────────────────────┐
-                    │     Silero VAD      │
-                    │ Speech Detection     │
-                    └──────────┬──────────┘
-                               │
-                               ▼
-                    ┌─────────────────────┐
-                    │    Faster-Whisper   │
-                    │                     │
-                    │  large-v3-turbo     │
-                    │  CUDA / GPU         │
-                    └──────────┬──────────┘
-                               │
-                               ▼
-                    ┌─────────────────────┐
-                    │   Post Processing   │
-                    │                     │
-                    │ • Duplicate removal │
-                    │ • Hallucination     │
-                    │   filtering         │
-                    │ • Text cleanup      │
-                    └──────────┬──────────┘
-                               │
-                               ▼
-                    ┌─────────────────────┐
-                    │ Transcript Logger   │
-                    │                     │
-                    │ transcript.txt      │
-                    └─────────────────────┘
+                 ┌──────────────────────┐
+                 │    Microphone        │
+                 └──────────┬───────────┘
+                            │
+                            ▼
+                    ┌───────────────┐
+                    │  Mic Queue    │
+                    └───────┬───────┘
+                            │
+                            ▼
+                     ┌────────────┐
+                     │ Transcriber│
+                     └─────┬──────┘
+                           │
+                           ▼
+                    [YOU] Transcript
 
 
-                    ┌─────────────────────┐
-                    │   System Audio      │
-                    └──────────┬──────────┘
-                               │
-                               └──────► Same Processing Pipeline
+                 ┌──────────────────────┐
+                 │ System / Meeting     │
+                 │ Audio                │
+                 └──────────┬───────────┘
+                            │
+                            ▼
+                    ┌───────────────┐
+                    │ System Queue  │
+                    └───────┬───────┘
+                            │
+                            ▼
+                     ┌────────────┐
+                     │ Transcriber│
+                     └─────┬──────┘
+                           │
+                           ▼
+                  [MEETING] Transcript
 ```
 
----
+Each audio source has its own queue and transcription thread.
 
-## 🔥 How It Works
-
-The application runs two audio engines simultaneously:
-
-1. **Microphone audio**
-2. **System/loopback audio**
-
-Both streams are collected at **48 kHz** and processed in real time.
-
-The audio processing pipeline performs:
+The basic pipeline is:
 
 ```text
 Audio Capture
-     ↓
-Stereo → Mono
-     ↓
-DC Removal
-     ↓
-High-pass Filtering
-     ↓
-Echo Suppression
-     ↓
-Automatic Gain Control
-     ↓
-Clipping Protection
-     ↓
-Normalization
-     ↓
+      ↓
+Audio Buffer
+      ↓
+Stereo / Mono Processing
+      ↓
 Resampling 48 kHz → 16 kHz
-     ↓
-Silero VAD
-     ↓
+      ↓
 Faster-Whisper
-     ↓
-Text Cleaning
-     ↓
-Duplicate / Hallucination Filtering
-     ↓
-Transcript
+      ↓
+VAD Filtering
+      ↓
+Live Transcript
 ```
 
 ---
 
-## 🧠 AI Components
+# 🤖 AI Model
 
-### Faster-Whisper
-
-The project uses:
+The project currently uses:
 
 ```text
-large-v3-turbo
+Faster-Whisper
+Model: small
+Device: CUDA
+Compute Type: float16
 ```
 
-with:
+The model is initialized as:
+
+```python
+model = WhisperModel(
+    "small",
+    device="cuda",
+    compute_type="float16"
+)
+```
+
+This allows the transcription workload to run on an NVIDIA GPU rather than entirely on the CPU.
+
+---
+
+# 🎤 Dual Audio Transcription
+
+One of the main ideas behind this project is processing two audio streams independently.
+
+### Microphone
+
+Your microphone is assigned the label:
 
 ```text
-CUDA
-int8_float16
+YOU
 ```
 
-for GPU-accelerated local transcription.
-
-Faster-Whisper provides the speech-to-text engine while also returning detected language and language confidence.
-
----
-
-### Silero VAD
-
-Silero Voice Activity Detection is used to determine whether an audio segment contains actual speech.
-
-This prevents the transcription model from processing large amounts of silence or irrelevant audio.
-
----
-
-### Echo Suppression
-
-The system monitors both microphone and system audio.
-
-When system audio is detected, the microphone signal can be attenuated to reduce the possibility of the assistant transcribing audio played through the speakers.
-
-The project also contains a dedicated adaptive echo cancellation module with:
-
-* Speaker energy estimation
-* Microphone energy estimation
-* Double-talk detection
-* Adaptive suppression
-* Smooth gain transitions
-
----
-
-## 📂 Project Structure
+Example:
 
 ```text
-Final Project/
-│
-├── main.py                 # Application entry point
-├── config.py               # Central configuration
-│
-├── audio_engine.py         # Real-time audio capture
-├── audio_processor.py      # Audio preprocessing pipeline
-├── aec.py                  # Adaptive echo cancellation
-├── vad.py                  # Silero Voice Activity Detection
-│
-├── transcriber.py          # Faster-Whisper transcription
-├── postprocess.py          # Transcript cleanup
-├── logger.py               # Console + file logging
-├── utils.py                # Utility functions
-│
-├── requirements.txt        # Python dependencies
-├── transcript.txt          # Generated transcript
-│
-├── models/                 # Local model files
-│
-└── .vscode/
-    └── settings.json
+[YOU] We should complete the project by Friday.
+```
+
+### System / Meeting Audio
+
+System audio is assigned the label:
+
+```text
+MEETING
+```
+
+Example:
+
+```text
+[MEETING] The next meeting will start at three.
+```
+
+This makes it possible to keep your speech and meeting audio logically separated during transcription.
+
+---
+
+# ⚙️ Current Audio Configuration
+
+The current implementation uses:
+
+```python
+SAMPLE_RATE = 48000
+CHUNK_DURATION = 2
+```
+
+Audio is captured at 48 kHz and then resampled to 16 kHz before being passed to Whisper.
+
+For example:
+
+```python
+target_length = int(
+    len(audio) * 16000 / 48000
+)
 ```
 
 ---
 
-## ⚙️ Configuration
+# 🗣️ Voice Activity Detection
 
-Most application settings are controlled through `config.py`.
-
-### Audio
+The transcription pipeline can use Whisper's built-in VAD filtering:
 
 ```python
-INPUT_SAMPLE_RATE = 48000
-WHISPER_SAMPLE_RATE = 16000
-
-MIC_CHANNELS = 1
-SYSTEM_CHANNELS = 2
-
-BUFFER_SECONDS = 3
+segments, info = model.transcribe(
+    audio,
+    beam_size=3,
+    vad_filter=True
+)
 ```
 
-### Whisper
-
-```python
-WHISPER_MODEL = "large-v3-turbo"
-
-WHISPER_DEVICE = "cuda"
-
-WHISPER_COMPUTE_TYPE = "int8_float16"
-```
-
-### Language Detection
-
-```python
-AUTO_LANGUAGE = True
-LOCK_LANGUAGE_AFTER_FIRST_SEGMENT = True
-LANGUAGE_CONFIDENCE = 0.95
-```
-
-### Duplicate Filtering
-
-```python
-ENABLE_DUPLICATE_FILTER = True
-SIMILARITY_THRESHOLD = 0.92
-```
+This helps prevent unnecessary transcription of silent sections of the audio.
 
 ---
 
-# 🚀 Installation
+# 🧵 Multi-Threaded Architecture
 
-## 1. Clone the repository
+The microphone and system audio streams are processed independently using background threads.
+
+```text
+                 Main Process
+                      │
+          ┌───────────┴───────────┐
+          │                       │
+          ▼                       ▼
+   Microphone Thread       System Audio Thread
+          │                       │
+          ▼                       ▼
+     Mic Queue               System Queue
+          │                       │
+          ▼                       ▼
+   Transcription            Transcription
+      Thread                    Thread
+          │                       │
+          └───────────┬───────────┘
+                      ▼
+                Live Output
+```
+
+This prevents the audio capture callbacks from having to perform the comparatively expensive Whisper inference directly.
+
+---
+
+# 📂 Repository Structure
+
+The repository contains several implementations and experiments developed while building the real-time transcription system.
+
+```text
+REAL_Time_transcription/
+│
+├── 1.py
+├── e.py
+├── extra.py
+│
+├── realtime_transcription.py
+├── Real_time_meeting.py
+│
+├── test_stereo.py
+├── test_whisper.py
+│
+├── Final Project.zip
+│
+└── README.md
+```
+
+### Important files
+
+| File                        | Description                                                            |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `realtime_transcription.py` | Real-time dual-stream transcription implementation                     |
+| `Real_time_meeting.py`      | Meeting transcription implementation with microphone/system separation |
+| `test_whisper.py`           | Whisper model testing                                                  |
+| `test_stereo.py`            | Stereo audio testing                                                   |
+| `Final Project.zip`         | Project archive containing the fuller implementation                   |
+| `1.py`, `e.py`, `extra.py`  | Supporting experiments and development scripts                         |
+
+---
+
+# 🛠️ Tech Stack
+
+| Technology     | Purpose                   |
+| -------------- | ------------------------- |
+| Python         | Main programming language |
+| Faster-Whisper | Speech recognition        |
+| CTranslate2    | Whisper inference backend |
+| PyTorch        | GPU acceleration          |
+| SoundDevice    | Real-time audio capture   |
+| NumPy          | Audio data processing     |
+| SciPy          | Audio resampling          |
+| CUDA           | GPU inference             |
+
+---
+
+# 💻 Requirements
+
+## Hardware
+
+Recommended:
+
+* NVIDIA GPU with CUDA support
+* Microphone
+* System audio / loopback / Stereo Mix capability
+* At least several GB of RAM for local model inference
+
+The current development configuration was built around an NVIDIA GPU and CUDA-based Whisper inference.
+
+---
+
+# 📦 Installation
+
+Clone the repository:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/YOUR_REPOSITORY.git
-cd YOUR_REPOSITORY
+git clone https://github.com/debmalyaSanyal/REAL_Time_transcription.git
+cd REAL_Time_transcription
 ```
 
----
-
-## 2. Create a virtual environment
+Create a virtual environment:
 
 ```bash
 python -m venv venv
 ```
 
-### Windows
+Activate it on Windows:
 
 ```bash
 venv\Scripts\activate
 ```
 
-### Linux / macOS
+Install the required packages:
 
 ```bash
-source venv/bin/activate
+pip install faster-whisper sounddevice numpy scipy
 ```
+
+For a CUDA-enabled setup, make sure the appropriate NVIDIA drivers and CUDA-compatible PyTorch/CTranslate2 environment are installed.
 
 ---
 
-## 3. Install dependencies
+# 🎧 Configure Audio Devices
 
-```bash
-pip install -r requirements.txt
-```
-
----
-
-# 🎮 GPU Requirements
-
-For the default configuration, the project expects an NVIDIA GPU with CUDA support.
-
-The default configuration uses:
-
-```python
-WHISPER_DEVICE = "cuda"
-WHISPER_COMPUTE_TYPE = "int8_float16"
-```
-
-If you want to run the project on CPU, modify `config.py`:
-
-```python
-WHISPER_DEVICE = "cpu"
-WHISPER_COMPUTE_TYPE = "int8"
-```
-
-CPU inference will generally be slower than GPU inference.
-
----
-
-# 🎧 Audio Device Configuration
-
-The project captures both microphone and system audio.
-
-Configure the device IDs in `config.py`:
+The scripts currently use device IDs such as:
 
 ```python
 MIC_DEVICE = 9
 SYSTEM_DEVICE = 11
 ```
 
-The device IDs are machine-dependent.
+These IDs are specific to the development machine and may be different on yours.
 
-To inspect available devices, run:
+Check your available devices with:
 
 ```python
 import sounddevice as sd
@@ -336,245 +328,174 @@ import sounddevice as sd
 print(sd.query_devices())
 ```
 
-Then update:
+Then replace:
 
 ```python
-MIC_DEVICE = YOUR_MIC_DEVICE
-SYSTEM_DEVICE = YOUR_SYSTEM_AUDIO_DEVICE
+MIC_DEVICE = 9
+SYSTEM_DEVICE = 11
 ```
 
-> **Important:** Device IDs can change when USB microphones, headphones, virtual audio devices, or other audio hardware are connected.
+with the appropriate device indexes.
 
 ---
 
-# ▶️ Running the Application
+# ▶️ Running the Project
 
-Start the assistant with:
+For the current real-time transcription implementation:
 
 ```bash
-python main.py
+python realtime_transcription.py
 ```
 
-You should see output similar to:
+Or run the meeting-oriented implementation:
 
-```text
-============================================================
-Offline AI Meeting Assistant
-2.0 Production
-============================================================
-
-Transcript Initialized
-
-[SUCCESS] Meeting assistant running.
+```bash
+python Real_time_meeting.py
 ```
 
-The application will then continuously capture and process audio.
-
-Press:
+Once the application starts, you should see:
 
 ```text
-Ctrl + C
+Loading Whisper on RTX 2050...
+Whisper Ready
+Listening...
 ```
 
-to stop the assistant.
-
----
-
-# 📝 Transcript Output
-
-The generated transcript is saved to:
+As speech is detected, transcription appears in the terminal:
 
 ```text
-transcript.txt
-```
+[YOU] Hello everyone, let's start the meeting.
 
-Entries contain the timestamp, audio source, detected language, and transcription.
+[MEETING] Good morning everyone.
 
-Example:
-
-```text
-[14:32:08] [MIC] [en] We need to finish the project by Friday.
-[14:32:14] [SYSTEM] [en] The next presentation will start at three.
+[YOU] Today we are going to discuss the project.
 ```
 
 ---
 
-# 🧹 Transcript Cleaning
-
-The project contains multiple layers of transcript cleanup.
-
-### Duplicate words
+# 📝 Example Output
 
 ```text
-"we we need to start"
+Listening...
+
+[YOU] Hello everyone.
+
+[MEETING] Good morning.
+
+[YOU] Let's start with the project update.
+
+[MEETING] The model is almost ready.
+
+[YOU] Great, let's discuss the remaining tasks.
 ```
 
-becomes:
-
-```text
-"We need to start."
-```
-
-### Repeated phrases
-
-Repeated transcription fragments are removed to reduce streaming duplication.
-
-### Hallucination filtering
-
-Common Whisper hallucinations and irrelevant phrases such as:
-
-```text
-thank you for watching
-subscribe
-captions
-subtitles
-music
-```
-
-are filtered.
-
-### Duplicate sentence detection
-
-Highly similar consecutive sentences are discarded using similarity-based filtering.
+The `[YOU]` and `[MEETING]` labels allow the output to remain understandable even while both streams are being processed continuously.
 
 ---
 
-# ⚡ Performance Pipeline
+# 🔬 Development Journey
 
-The application is designed around a streaming, multi-threaded architecture.
+This repository represents the development process of a real-time transcription system.
+
+The project evolved through multiple experiments involving:
 
 ```text
-Audio Thread
-     │
-     ├── Microphone Producer
-     │
-     └── System Audio Producer
-                │
-                ▼
-          Shared Task Queue
-                │
-                ▼
-          Worker Threads
-                │
-                ▼
-      Audio Processing + VAD
-                │
-                ▼
-          Whisper Inference
-                │
-                ▼
-        Post Processing
-                │
-                ▼
-           Transcript
+Audio Device Detection
+        ↓
+Microphone Capture
+        ↓
+Stereo Audio Testing
+        ↓
+Whisper Testing
+        ↓
+Real-Time Buffering
+        ↓
+Dual Audio Streams
+        ↓
+Multi-Threaded Transcription
+        ↓
+Meeting Transcription
 ```
 
-This allows audio capture and transcription to operate independently rather than blocking the audio input while the AI model is processing.
+The repository therefore contains several experimental scripts in addition to the primary implementations.
+
+---
+
+# 🔮 Future Improvements
+
+The project can be extended into a complete AI meeting assistant.
+
+Planned improvements include:
+
+* [ ] Speaker diarization
+* [ ] Speaker identification
+* [ ] Automatic meeting summarization
+* [ ] Action-item extraction
+* [ ] Meeting notes generation
+* [ ] Timestamped transcript files
+* [ ] DOCX/PDF transcript export
+* [ ] Real-time web dashboard
+* [ ] Keyword detection
+* [ ] Sentiment analysis
+* [ ] Question/answer over meeting transcripts
+* [ ] RAG-based meeting search
+* [ ] Automatic task extraction
+* [ ] Multilingual translation
+* [ ] Improved echo cancellation
+* [ ] Better microphone/system-audio synchronization
 
 ---
 
 # 🔐 Privacy
 
-This project is designed for **local/offline transcription**.
+The core transcription pipeline is designed to run locally.
 
-Meeting audio is processed locally using installed models instead of being uploaded to a cloud transcription API.
+Audio is captured from the local machine and processed using a locally loaded Faster-Whisper model rather than being sent to a remote transcription service.
 
-This makes the architecture useful for scenarios where meeting audio should remain on the local machine.
-
-> Note: third-party model/package downloads during installation are separate from runtime transcription.
+This makes the project suitable as a foundation for privacy-sensitive meeting transcription systems.
 
 ---
 
-# 🛠️ Technologies Used
+# ⚠️ Current Limitations
 
-| Technology            | Purpose                     |
-| --------------------- | --------------------------- |
-| Python                | Core application            |
-| Faster-Whisper        | Speech-to-text              |
-| CTranslate2           | Whisper inference backend   |
-| PyTorch               | GPU/AI runtime              |
-| Silero VAD            | Speech detection            |
-| SoundDevice           | Audio capture               |
-| NumPy                 | Audio processing            |
-| SciPy                 | Digital signal processing   |
-| Librosa               | Audio utilities             |
-| Sentence Transformers | NLP capabilities            |
-| RapidFuzz             | Text similarity             |
-| Loguru                | Logging                     |
-| Rich                  | Console output              |
-| PyAnnote Audio        | Speaker diarization support |
-| python-docx           | Document export support     |
-| ReportLab             | PDF export support          |
-| OpenPyXL              | Excel export support        |
+Because this is a real-time audio project, behavior depends heavily on the local audio setup.
+
+Potential issues include:
+
+* Audio device indexes changing
+* Stereo Mix not being available
+* Different sample rates between devices
+* GPU/CUDA configuration problems
+* High GPU memory usage
+* Background noise affecting transcription
+* Echo between microphone and system audio
+* Transcription latency depending on chunk size and hardware
+
+The project should therefore be considered a development-stage real-time transcription system rather than a finished commercial meeting platform.
 
 ---
 
-# 🔮 Planned Features
+# 🌟 Why This Project?
 
-The configuration already contains extension points for several future capabilities:
+The goal is to move beyond simple speech-to-text and build the foundation for a **local AI meeting assistant** capable of understanding an entire conversation in real time.
 
-* [ ] Speaker diarization
-* [ ] Meeting summarization
-* [ ] Automatic action-item extraction
-* [ ] Keyword extraction
-* [ ] Named Entity Recognition
-* [ ] Sentiment analysis
-* [ ] Vector database integration
-* [ ] Real-time search
-* [ ] PDF transcript export
-* [ ] DOCX transcript export
-* [ ] Translation
-* [ ] Meeting analytics
-* [ ] Speaker identification
-* [ ] Web-based dashboard
-
----
-
-# 🧪 Project Status
-
-**Current version:** `2.0 Production`
-
-The current implementation focuses on:
-
-* Real-time audio capture
-* Local speech recognition
-* GPU-accelerated inference
-* Voice activity detection
-* Audio preprocessing
-* Echo suppression
-* Transcript cleanup
-* Duplicate filtering
-* Local transcript storage
-
-Additional meeting intelligence features are planned for future versions.
-
----
-
-# 🤝 Contributing
-
-Contributions, ideas, and improvements are welcome.
-
-A typical contribution workflow:
-
-```bash
-git checkout -b feature/your-feature
-```
-
-Make your changes, test them locally, then create a pull request.
-
----
-
-# 📜 License
-
-Add your preferred license here.
-
-For example:
+The core idea is:
 
 ```text
-MIT License
+Hear
+ ↓
+Transcribe
+ ↓
+Separate
+ ↓
+Understand
+ ↓
+Summarize
+ ↓
+Assist
 ```
 
-If you choose the MIT License, add a `LICENSE` file to the repository containing the full license text.
+Future versions can build intelligent meeting features directly on top of the real-time transcription layer.
 
 ---
 
@@ -582,37 +503,24 @@ If you choose the MIT License, add a `LICENSE` file to the repository containing
 
 **Debmalya Sanyal**
 
-Computer Science & AI/ML enthusiast focused on:
+AI/ML & Computer Science enthusiast interested in:
 
 * Artificial Intelligence
 * Machine Learning
 * Generative AI
 * Computer Vision
 * Speech AI
-* Real-time AI systems
+* Real-Time AI Systems
+
+GitHub:
+https://github.com/debmalyaSanyal
 
 ---
 
-## ⭐ If You Find This Project Useful
+# ⭐ Support
 
-Give the repository a ⭐ on GitHub and feel free to contribute improvements.
+If you find this project useful, consider giving the repository a ⭐.
 
----
+Repository:
 
-## 📌 Project Highlights
-
-```text
-🎤 Real-time microphone transcription
-🔊 System audio transcription
-🧠 Local Faster-Whisper inference
-⚡ CUDA GPU acceleration
-🗣️ Silero VAD
-🎧 Echo suppression
-🧹 Hallucination filtering
-🔁 Duplicate detection
-🌍 Automatic language detection
-📝 Live transcript generation
-🔐 Offline-first architecture
-```
-
-::: 
+https://github.com/debmalyaSanyal/REAL_Time_transcription
